@@ -1,0 +1,65 @@
+openapi: 3.0.0
+info:
+  title: Auth API
+  version: 1.0.0
+  description: User registration API
+
+servers:
+  - url: http://localhost:8081   # change if your port differs
+
+paths:
+  /register:
+    post:
+      summary: Register a new user
+      description: Creates a new user account
+      tags:
+        - Auth
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - confirm_password
+              properties:
+                name:
+                  type: string
+                  example: "Aswin Kumar"
+                email:
+                  type: string
+                  example: "aswin@gmail.com"
+                password:
+                  type: string
+                  example: "password123"
+                confirm_password:
+                  type: string
+                  example: "password123"
+                account_type:
+                  type: string
+                  example: "savings"
+                balance:
+                  type: number
+                  format: double
+                  example: 1000
+
+      responses:
+        "200":
+          description: User registered successfully
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: User registered successfully
+
+        "400":
+          description: Bad request / validation error
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Invalid request

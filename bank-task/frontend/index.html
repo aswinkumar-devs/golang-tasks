@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Banking App</title>
+</head>
+<body>
+
+<h2>Create Account</h2>
+
+<input id="name" placeholder="Enter your Name"><br><br>
+
+<select id="type">
+  <option value="savings">Savings</option>
+  <option value="current">Current</option>
+</select>
+<br><br>
+
+<input id="balance" placeholder="Enter your Balance"><br><br>
+
+<button onclick="createAccount()">Create</button>
+
+<hr>
+
+<h2>Accounts</h2>
+
+<!-- Filter -->
+<select id="filter">
+  <option value="">All</option>
+  <option value="current">Current</option>
+  <option value="savings">Savings</option>
+</select>
+
+<!-- Sort -->
+<select id="sort">
+  <option value="">Default</option>
+  <option value="balance asc">Balance Low → High</option>
+  <option value="balance desc">Balance High → Low</option>
+</select>
+
+<!-- USER INPUT FOR ROW COUNT -->
+<label>Records per page:</label>
+<input type="number" id="limit" value="5" min="1" max="50"> <br>
+
+<button onclick="loadAccounts()">Load</button>
+
+<br><br>
+
+<table border="1" cellpadding="10">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Balance</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<br>
+
+<p id="pageInfo"></p>
+
+<button onclick="prevPage()">Prev</button>
+<button onclick="nextPage()">Next</button>
+
+<script>
+let page = 1;
+let total = 0;
+
+//  CREATE ACCOUNT
+function createAccount() {
+  fetch("http://localhost:8081/accounts", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      name: document.getElementById("name").value,
+      type: document.getElementById("type").value,
+      balance: parseFloat(document.getElementById("balance").value)
+    })
+  })
+  .then(res => res.json())
+  .then(() => {
+
+    // Clearing inputs
+    document.getElementById("name").value = "";
+    document.getElementById("type").value = "savings";
+    document.getElementById("balance").value = "";
+
+    page = 1;
+    loadAccounts();
+  });
+}
+
+//  Get Limit
+function getLimit() {
+  let limit = parseInt(document.getElementById("limit").value);
+
+  if (isNaN(limit) || limit <= 0) {
+    alert("Enter valid number of records");
+    limit = 5;
+  }
+
+  if (limit > 50) {
+    alert("Max limit is 50");
+    limit = 50;
+  }
+
+  document.getElementById("limit").value = limit;
+
+  return limit;
+}
+
+// Load Accounnts
+function loadAccounts() {
+
+  const type = document.getElementById("filter").value;
+  const sort = document.getElementById("sort").value;
+  const limit = getLimit();
+
+  console.log("LIMIT SENT:", limit);
+
+  fetch(`http://localhost:8081/accounts?type=${type}&page=${page}&limit=${limit}&sort=${sort}`)
+    .then(res => res.json())
+    .then(res => {
+
+      total = res.total;
+
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+
+      if (res.data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4">No data found</td></tr>`;
+        return;
+      }
+
+      res.data.forEach(acc => {
+        const row = `
+          <tr>
+            <td>${acc.id}</td>
+            <td>${acc.name}</td>
+            <td>${acc.type}</td>
+            <td>₹${acc.balance}</td>
+          </tr>
+        `;
+        tbody.innerHTML += row;
+      });
+
+      const totalPages = Math.ceil(total / limit);
+
+      document.getElementById("pageInfo").innerText =
+        `Page ${page} of ${totalPages} (Total: ${total})`;
+    });
+}
+
+//  NEXT PAGE
+function nextPage() {
+  const limit = getLimit();
+  const totalPages = Math.ceil(total / limit);
+
+  if (page < totalPages) {
+    page++;
+    loadAccounts();
+  }
+}
+
+//  PREVIOUS PAGE
+function prevPage() {
+  if (page > 1) {
+    page--;
+    loadAccounts();
+  }
+}
+
+//  RESET PAGE WHEN LIMIT CHANGES
+document.getElementById("limit").addEventListener("change", () => {
+  page = 1;
+  loadAccounts();
+});
+
+//  AUTO LOAD
+window.onload = function () {
+  loadAccounts();
+};
+</script>
+
+</body>
+</html>

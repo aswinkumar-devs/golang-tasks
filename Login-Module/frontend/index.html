@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Bank App - Full</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f8;
+            text-align: center;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin: 20px auto;
+            width: 600px;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px #ccc;
+        }
+
+        input {
+            display: block;
+            margin: 10px auto;
+            padding: 8px;
+            width: 90%;
+        }
+
+        button {
+            padding: 10px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Bank App</h1>
+
+    <!-- AUTH -->
+    <div id="auth-section">
+
+        <div class="card">
+            <h2>Login</h2>
+            <input id="login-email" placeholder="Email">
+            <input id="login-password" type="password" placeholder="Password">
+            <button onclick="login()">Login</button>
+
+            <div class="card">
+                <h2>Forgot Password</h2>
+
+                <input id="fp-email" placeholder="Enter Email">
+                <button onclick="sendOTP()">Send OTP</button>
+
+                <input id="fp-otp" placeholder="Enter OTP">
+                <button onclick="verifyOTP()">Verify OTP</button>
+
+                <input id="fp-new-password" type="password" placeholder="New Password">
+                <button onclick="resetPassword()">Reset Password</button>
+
+                <p id="fp-status"></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Register</h2>
+            <input id="reg-name" placeholder="Name">
+            <input id="reg-email" placeholder="Email">
+            <input id="reg-password" type="password" placeholder="Password">
+            <input id="reg-confirm" type="password" placeholder="Confirm Password">
+            <input id="reg-type" placeholder="Account Type">
+            <input id="reg-balance" type="number" placeholder="Balance">
+            <button onclick="register()">Register</button>
+        </div>
+
+    </div>
+
+    <!-- APP -->
+    <div id="app-section" style="display:none;">
+
+        <div class="card">
+            <h2>Profile</h2>
+            <button onclick="getProfile()">Load</button>
+            <div id="profile"></div>
+        </div>
+
+        <div class="card">
+            <h2>Transfer</h2>
+            <input id="to-email" placeholder="Receiver Email">
+            <input id="amount" type="number" placeholder="Amount">
+            <button onclick="transfer()">Send Money</button>
+        </div>
+
+        <div class="card">
+            <h2>Transactions</h2>
+            <button onclick="loadTransactions()">Load</button>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="tx-body"></tbody>
+            </table>
+
+            <button onclick="prevPage()">Prev</button>
+            <span id="page-info">Page 1</span>
+            <button onclick="nextPage()">Next</button>
+        </div>
+
+        <!-- FILE UPLOAD -->
+        <div class="card">
+            <h2>Upload Document (PDF)</h2>
+            <input type="file" id="file-input" accept=".pdf">
+            <button onclick="uploadFile()">Upload</button>
+            <p id="upload-status"></p>
+        </div>
+
+        <!-- ✅ ADMIN PANEL -->
+        <div id="admin-section" class="card" style="display:none;">
+            <h2>Admin - Manage Users</h2>
+
+            <button onclick="loadUsers()">Load Users</button>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="user-body"></tbody>
+            </table>
+        </div>
+
+        <button onclick="logout()">Logout</button>
+
+    </div>
+
+    <script>
+        const BASE_URL = "http://localhost:8080";
+
+        let currentPage = 1;
+        let limit = 5;
+
+        window.onload = () => {
+            if (localStorage.getItem("token")) showApp();
+
+            document.getElementById("file-input").addEventListener("change", function () {
+                const file = this.files[0];
+                if (!file) return;
+
+                document.getElementById("upload-status").innerText = "Selected: " + file.name;
+
+                if (file.size > 5 * 1024 * 1024) {
+                    alert("File must be less than 5MB");
+                    this.value = "";
+                    document.getElementById("upload-status").innerText = "";
+                }
+            });
+        };
+
+        function showApp() {
+            document.getElementById("auth-section").style.display = "none";
+            document.getElementById("app-section").style.display = "block";
+        }
+
+        function logout() {
+            localStorage.removeItem("token");
+            location.reload();
+        }
+
+        function val(id) {
+            return document.getElementById(id).value;
+        }
+
+        function getHeaders() {
+            return {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + localStorage.getItem("token")
+            };
+        }
+
+        // LOGIN
+        async function login() {
+            const res = await fetch(BASE_URL + "/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: val("login-email"),
+                    password: val("login-password")
+                })
+            });
+
+            if (!res.ok) return alert("Invalid credentials");
+
+            const data = await res.json();
+            localStorage.setItem("token", data.token);
+            showApp();
+        }
+
+        // REGISTER
+        async function register() {
+            const res = await fetch(BASE_URL + "/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: val("reg-name"),
+                    email: val("reg-email"),
+                    password: val("reg-password"),
+                    confirm_password: val("reg-confirm"),
+                    account_type: val("reg-type"),
+                    balance: parseFloat(val("reg-balance"))
+                })
+            });
+
+            alert(await res.text());
+        }
+
+        // PROFILE
+        async function getProfile() {
+            const res = await fetch(BASE_URL + "/profile", { headers: getHeaders() });
+            const data = await res.json();
+
+            document.getElementById("profile").innerHTML = `
+                <p>Email: ${data.email}</p>
+                <p>Type: ${data.account_type}</p>
+                <p>Balance: ${data.balance}</p>
+            `;
+
+
+        }
+
+        // TRANSACTIONS
+        async function loadTransactions() {
+            const res = await fetch(
+                `${BASE_URL}/transactions?page=${currentPage}&limit=${limit}`,
+                { headers: getHeaders() }
+            );
+
+            if (!res.ok) return alert(await res.text());
+
+            const data = await res.json();
+
+            if (!data.transactions || data.transactions.length === 0) {
+                if (currentPage > 1) currentPage--;
+                return alert("No transactions found");
+            }
+
+            renderTransactions(data.transactions);
+            document.getElementById("page-info").innerText = "Page " + currentPage;
+        }
+
+        function renderTransactions(transactions) {
+            const tbody = document.getElementById("tx-body");
+            tbody.innerHTML = "";
+
+            transactions.forEach(tx => {
+                tbody.innerHTML += `
+                <tr>
+                    <td>${tx.from_account}</td>
+                    <td>${tx.to_account}</td>
+                    <td>${tx.amount}</td>
+                    <td>${tx.status}</td>
+                    <td>${new Date(tx.created_at * 1000).toLocaleString()}</td>
+                </tr>`;
+            });
+        }
+
+        function nextPage() { currentPage++; loadTransactions(); }
+        function prevPage() { if (currentPage > 1) currentPage--; loadTransactions(); }
+
+        // TRANSFER
+        async function transfer() {
+            const res = await fetch(BASE_URL + "/transfer", {
+                method: "POST",
+                headers: getHeaders(),
+                body: JSON.stringify({
+                    to_email: val("to-email"),
+                    amount: parseFloat(val("amount"))
+                })
+            });
+
+            const text = await res.text();
+
+            if (!res.ok) return alert("Transfer failed: " + text);
+
+            alert("✅ " + text);
+            loadTransactions();
+        }
+
+        // UPLOAD
+        async function uploadFile() {
+            const fileInput = document.getElementById("file-input");
+            const file = fileInput.files[0];
+
+            if (!file) return alert("Select file");
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const res = await fetch(BASE_URL + "/upload-pdf", {
+                method: "POST",
+                headers: {
+                    "Authorization": "Bearer " + localStorage.getItem("token")
+                },
+                body: formData
+            });
+
+            const text = await res.text();
+
+            if (!res.ok) return alert("Upload failed: " + text);
+
+            document.getElementById("upload-status").innerText = "✅ " + text;
+            fileInput.value = "";
+        }
+
+        // ================= ADMIN =================
+
+        async function loadUsers() {
+            const res = await fetch(BASE_URL + "/admin/users", {
+                headers: getHeaders()
+            });
+
+            if (!res.ok) return alert("Failed to load users");
+
+            const users = await res.json();
+            renderUsers(users);
+        }
+
+        function renderUsers(users) {
+    const tbody = document.getElementById("user-body");
+
+    // 🔥 TEMP TEST DATA
+    users = [
+        { email: "test1@gmail.com", is_active: true },
+        { email: "test2@gmail.com", is_active: false }
+    ];
+
+    tbody.innerHTML = "";
+
+    users.forEach(user => {
+        tbody.innerHTML += `
+        <tr>
+            <td>${user.email}</td>
+            <td>${user.is_active ? "Active" : "Inactive"}</td>
+            <td>
+                <button>Deactivate</button>
+                <button>Delete</button>
+            </td>
+        </tr>`;
+    });
+}
+
+        async function deactivateUser(email) {
+            if (!confirm("Deactivate this user?")) return;
+
+            const res = await fetch(BASE_URL + "/admin/deactivate", {
+                method: "POST",
+                headers: getHeaders(),
+                body: JSON.stringify({ email })
+            });
+
+            const text = await res.text();
+
+            if (!res.ok) return alert("Error: " + text);
+
+            alert("✅ " + text);
+            loadUsers();
+        }
+
+        async function deleteUser(email) {
+            if (!confirm("Delete this user permanently?")) return;
+
+            const res = await fetch(BASE_URL + "/admin/delete", {
+                method: "DELETE",
+                headers: getHeaders(),
+                body: JSON.stringify({ email })
+            });
+
+            const text = await res.text();
+
+            if (!res.ok) return alert("Error: " + text);
+
+            alert("✅ " + text);
+            loadUsers();
+        }
+
+        // PASSWORD RESET
+        async function sendOTP() {
+            const email = val("fp-email");
+            const res = await fetch(BASE_URL + "/forgot-password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+            });
+            document.getElementById("fp-status").innerText = "OTP sent";
+        }
+
+        async function verifyOTP() {
+            const email = val("fp-email");
+            const otp = val("fp-otp");
+
+            await fetch(BASE_URL + "/verify-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, otp })
+            });
+
+            document.getElementById("fp-status").innerText = "OTP verified";
+        }
+
+        async function resetPassword() {
+            const email = val("fp-email");
+            const newPassword = val("fp-new-password");
+
+            await fetch(BASE_URL + "/reset-password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, new_password: newPassword })
+            });
+
+            document.getElementById("fp-status").innerText = "Password reset successful";
+        }
+    </script>
+
+</body>
+
+</html>
