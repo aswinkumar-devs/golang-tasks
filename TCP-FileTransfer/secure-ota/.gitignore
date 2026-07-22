@@ -1,0 +1,5 @@
+server_pins.json
+client_pin.txt
+received_files/
+files/
+.env
